@@ -1617,7 +1617,7 @@
             </div>
         </div>
 
-        <div class="modal fade" id="adminLoginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered mx-auto" style="max-width: 280px;"><div class="modal-content border-0 rounded-4 shadow-lg text-center overflow-hidden"><div class="modal-body p-4"><div class="mb-3 text-dark"><i class="fas fa-lock fa-2x"></i></div><h6 class="fw-bold mb-3">請輸入管理密碼</h6><input type="password" class="form-control text-center fs-4 fw-bold rounded-pill mb-3" v-model="adminPasswordInput" placeholder="****" maxlength="4" inputmode="numeric"><button class="btn btn-dark w-100 rounded-pill fw-bold" @click="verifyAdminPassword">進入</button></div></div></div></div>
+        <div class="modal fade" id="adminLoginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered mx-auto" style="max-width: 280px;"><div class="modal-content border-0 rounded-4 shadow-lg text-center overflow-hidden"><div class="modal-body p-4"><div class="mb-3 text-dark"><i class="fas fa-lock fa-2x"></i></div><h6 class="fw-bold mb-3">請輸入管理密碼</h6><div class="small text-muted mb-2">V4.0 · R2</div><input type="password" class="form-control text-center fs-4 fw-bold rounded-pill mb-3" v-model="adminPasswordInput" @keyup.enter="verifyAdminPassword" placeholder="管理密碼" autocomplete="current-password" autocapitalize="none" spellcheck="false"><div class="small text-danger mb-2" role="alert" v-if="loginError">{{ loginError }}</div><button :disabled="loginBusy" class="btn btn-dark w-100 rounded-pill fw-bold" @click="verifyAdminPassword">進入</button></div></div></div></div>
 <div class="modal fade" id="tgConfigModal" tabindex="-1" style="z-index: 2090;">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 rounded-4 shadow-lg">
@@ -1936,7 +1936,7 @@
                 const relatedOrdersToCancel = ref([]);
 
                 // 管理員
-                const adminPasswordInput = ref('');
+                const adminPasswordInput = ref(''), loginError = ref(''), loginBusy = ref(false);
                 const adminPendingOrders = ref([]);
                 let mallSession = '';
                 const dashError = ref(''), scanInfo = ref(''), dashBusy = ref(false);
@@ -2151,7 +2151,7 @@
                         // ❌ (已經刪除原本把 10 遍文字塞給管理員的錯誤代碼) ❌
                         openModalSafe('adminPanelModal'); 
                     } else { 
-                        adminPasswordInput.value = ''; openModalSafe('adminLoginModal'); 
+                        loginError.value=''; adminPasswordInput.value = ''; openModalSafe('adminLoginModal'); 
                     } 
                 };
 
@@ -3201,15 +3201,12 @@ const tgConfig = ref({
                         
                         pendingSelection.value = [];
 
-                        showToast(submitResult.message || '回報成功！系統約 10 秒後自動對帳'); 
+                        showToast(submitResult.message || '付款回報已保存。'); 
                         showPaymentForm.value = false; 
                         hideModalSafe('successModal');
                         hideModalSafe('unreportedModal'); 
 
-                        // Gmail 查帳由後端在付款回報保存後約 10 秒觸發；前端不再於 1.5 秒重複強制查帳。
-                        // 約 12 秒後刷新訂單狀態，讓會員看到已完成的核帳／發貨結果。
-                        setTimeout(() => { fetchOrderStatus(getEffectiveUserId()); }, 12000);
-
+                        // 回報成功已更新本機紀錄，開啟訂單時再查詢最新狀態。
                     } catch(e) {
                         console.error(e);
                         if (e.message === "Timeout") {
@@ -3243,12 +3240,18 @@ const tgConfig = ref({
 
                 // 管理員功能
                 const verifyAdminPassword = async () => {
+                    if(loginBusy.value) return;
+                    loginError.value='';
+                    if(!adminPasswordInput.value.trim()){loginError.value='請輸入完整管理密碼';return;}
+                    loginBusy.value=true;
                     try {
                       const j=await mallPost('adminLogin',{password:adminPasswordInput.value});
-                      if(!j.session) return showToast(j.auth?'後端尚未更新至 V4.0':j.message || '登入失敗');
+                      if(j.loginBuild!=='V4.0-R2'){loginError.value='前後端版本不一致，請確認已部署 R2 並核對 API_URL';return;}
+                      if(!j.session){loginError.value=j.message || '無法建立登入工作階段';return;}
                       mallSession=j.session;
                       hideModalSafe('adminLoginModal'); openModalSafe('adminPanelModal'); fetchAdminDashboard();
-                    } catch(e){showToast('登入失敗，請檢查連線');} finally {adminPasswordInput.value='';}
+                    } catch(e){loginError.value='登入服務無法連線，請確認部署網址及存取權限';}
+                    finally {adminPasswordInput.value='';loginBusy.value=false;}
                 };
                 const fetchAdminDashboard = async () => {
                     if(!mallSession || dashBusy.value) return;
@@ -3258,7 +3261,7 @@ const tgConfig = ref({
                       if(d.version!=='V4.0'||!Array.isArray(d.orders)) throw Error(d.error||d.message||'請確認後端已部署 V4.0');
                       adminPendingOrders.value=d.orders; adminStats.value=d.stats; adminBestSellers.value=d.bestSellers;
                       const labels={COMPLETE:'完成',ERROR:'錯誤',QUOTA_PAUSED:'配額暫停',BUSY:'忙碌',COOLDOWN:'冷卻中'};
-                      scanInfo.value='後端 '+d.version+' ｜ 最近查帳 '+(labels[d.checkStatus]||d.checkStatus)+' ｜ 上次成功掃信 '+(d.scan?new Date(d.scan).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'尚無紀錄');
+                      scanInfo.value='後端 '+d.version+(d.interval===10 && d.reportScan?' ｜ 每 10 分鐘＋付款回報加查':' ｜ 請更新回報加查版後端')+' ｜ 最近查帳 '+(labels[d.checkStatus]||d.checkStatus)+' ｜ 上次成功掃信 '+(d.scan?new Date(d.scan).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'尚無紀錄');
                     } catch(e){dashError.value='讀取失敗，'+e.message;} finally {dashBusy.value=false;}
                 };
                 const recoverOriginal = async (o,push)=>{
@@ -3750,7 +3753,7 @@ const tgConfig = ref({
                     dismissExpiryToday,
                     isBatchMode, batchSelection, toggleBatchMode, toggleTicketSelection, 
                     executeBatchRedeem, confirmBatchRedeemAction, selectAllTickets,
-                    isAdmin, openAdminLogin, verifyAdminPassword, adminPasswordInput, 
+                    isAdmin, openAdminLogin, verifyAdminPassword, adminPasswordInput, loginError, loginBusy, 
                     faqList, announcement, adminPendingOrders, fetchAdminDashboard, confirmVoidUnpaidOrder, 
                     dashBusy, dashError, scanInfo, recoverOriginal,
                     onAdminShipClick, adminShipTarget, executeAdminShip, isAdminShipping, 
