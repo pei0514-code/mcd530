@@ -224,6 +224,29 @@
         .batch-bar { position: sticky; bottom: 0; left: 0; right: 0; background: white; padding: 15px; box-shadow: 0 -5px 15px rgba(0,0,0,0.1); z-index: 1000; border-top: 1px solid #eee; display: flex; align-items: center; justify-content: space-between; }
         #manualCopyBackupModal { z-index: 10065 !important; }
         [v-cloak] { display: none; }
+        #adminPanelModal .rev-open {display:block;width:100%;height:100%;padding:8px 3px;background:#122f41;border:0;border-radius:8px;color:white;font-weight:700;line-height:1.35;font-variant-numeric:tabular-nums}
+        .rev-open small{display:block;font-size:12px;color:#adebe4}
+        .rev-open span{font-size:19px;overflow-wrap:anywhere}
+        .rev-list{background:white;border:1px solid #d8e1e5;border-radius:14px;overflow:hidden;font-variant-numeric:tabular-nums}
+        .rev-top{padding:16px;background:#122f41;color:#fff}
+        .rev-top strong{display:block;font-size:26px;line-height:1.45;overflow-wrap:anywhere}
+        .rev-row{width:100%;text-align:left;display:grid;align-items:center;grid-template-columns:auto minmax(14px,1fr) auto;gap:12px;padding:12px;background:#fff;color:#223747;border:0;border-top:1px solid #e6ecef;font-size:14px}
+        button.rev-row:hover{background:#f0faf8}
+        .rev-row i{display:block;border-radius:8px;height:6px;background:#152d4010}
+        .rev-row i span{display:block;border-radius:8px;background:#158579;height:100%}
+        .rev-row b{font-weight:700}
+        .rev-row.sat{background:#e7f2ff;color:#134eac;box-shadow:inset 4px 0 #3774cd}
+        .rev-row.sun{background:#ffebee;color:#ac1835;box-shadow:inset 4px 0 #d53c54}
+        .rev-row.sat i span{background:#3774cd}.rev-row.sun i span{background:#d53c54}
+        .rev-row em{font-style:normal;font-size:11px;margin-left:4px;padding:2px 4px;background:#e1f6ec;color:#13674c;border-radius:4px}
+        .rev-hint{color:#506474;font-size:12px;margin:9px 1px 12px;line-height:1.6}
+        .rev-nav{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:10px}
+        .rev-nav button,.handle-order{padding:9px 10px;border-radius:9px;border:1px solid #d0dde1;background:white;color:#214358;font-size:13px;font-weight:600}
+        .rev-nav button:disabled,.handle-order:disabled{opacity:.45}
+        .handle-order{display:block;width:calc(100% - 24px);margin:5px 12px 12px;background:#f5f8fa}
+        .order-filter{display:flex;gap:4px;background:#e7edf1;padding:4px;border-radius:12px;margin-bottom:12px}
+        .order-filter button{flex:1;border:none;border-radius:9px;background:transparent;color:#40596a;padding:10px 2px;font-size:14px;font-weight:700}
+        .order-filter button[aria-pressed=true]{background:#12364b;color:white}
     </style>
     
     <script>
@@ -943,18 +966,56 @@
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 rounded-4 shadow-lg">
                     <div class="modal-header border-0 bg-dark text-white">
-                        <h5 class="fw-bold fs-6"><i class="fas fa-tasks me-2"></i>管理員後台 V4.0</h5>
+                        <h5 class="fw-bold fs-6"><i class="fas fa-tasks me-2"></i>管理員後台 V4.0 · R3</h5>
                         <div class="d-flex gap-2">
                             <button class="btn btn-sm btn-outline-light rounded-pill" @click="fetchAdminDashboard"><i class="fas fa-sync-alt"></i></button>
                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
                         </div>
                     </div>
                     <div class="modal-body p-3 bg-light">
+                        <section v-if="revPage" aria-label="營收明細">
+                          <div class="rev-nav">
+                            <button type="button" @click="openRev(revPage==='months'?'':'months')">‹ {{revPage==='months'?'後台':'各月營收'}}</button>
+                            <template v-if="revPage!=='months'">
+                              <button :disabled="!revPrev" @click="openRev(revPrev)">‹ 上月</button>
+                              <button :disabled="!revNext" @click="openRev(revNext)">下月 ›</button>
+                            </template>
+                          </div>
+                          <p v-if="dashBusy">正在更新營收…</p>
+                          <p v-else-if="dashError" class="text-danger">{{dashError}}</p>
+                          <template v-else>
+                            <div class="rev-list">
+                              <div class="rev-top">
+                                {{revPage==='months'?'總營收 · 逐月比較':monthLabel(revPage)+' · 每日營收'}}
+                                <strong>{{ntd(revPage==='months'?adminStats.total:revMonthAmount)}}</strong>
+                                <small v-if="revPage!=='months'">週末合計 {{ntd(revWeekend)}}</small>
+                                <small v-else>點選月份，查看每日金額</small>
+                              </div>
+                              <template v-if="revPage==='months'">
+                                <button v-for="m in revMonths" :key="m.key" class="rev-row" @click="openRev(m.key)">
+                                  <b>{{monthLabel(m.key)}}<em v-if="m.key===revToday.slice(0,7)">本月</em></b>
+                                  <i aria-hidden="true"><span :style="{width:m.width}"></span></i>
+                                  <b>{{ntd(m.amount)}} ›</b>
+                                </button>
+                                <div class="p-3 text-muted" v-if="!revMonths.length">尚無營收紀錄</div>
+                              </template>
+                              <template v-else>
+                                <div v-for="day in revDays" :key="day.key" class="rev-row" :class="day.cls">
+                                  <b>{{day.label}}<em v-if="day.key===revToday">今天</em></b>
+                                  <i aria-hidden="true"><span :style="{width:day.width}"></span></i>
+                                  <b>{{ntd(day.amount)}}</b>
+                                </div>
+                              </template>
+                            </div>
+                            <p class="rev-hint">依台灣下單日統計已付款或已發貨的訂單，排除取消、失效及指定管理員自購。本月列至今天。</p>
+                          </template>
+                        </section>
+                        <div v-show="!revPage">
                         <div class="row g-2 mb-3">
                             <div class="col-6 col-md-3"><div class="p-2 bg-white border rounded text-center shadow-sm"><small class="text-muted d-block fw-bold" style="font-size:10px;">今日營收</small><span class="text-danger fw-bold fs-5">${{ adminStats.today }}</span></div></div>
                             <div class="col-6 col-md-3"><div class="p-2 bg-white border rounded text-center shadow-sm"><small class="text-muted d-block fw-bold" style="font-size:10px;">本週營收</small><span class="text-dark fw-bold fs-5">${{ adminStats.week }}</span></div></div>
                             <div class="col-6 col-md-3"><div class="p-2 bg-white border rounded text-center shadow-sm"><small class="text-muted d-block fw-bold" style="font-size:10px;">本月營收</small><span class="text-dark fw-bold fs-5">${{ adminStats.month }}</span></div></div>
-                            <div class="col-6 col-md-3"><div class="p-2 bg-white border rounded text-center shadow-sm"><small class="text-muted d-block fw-bold" style="font-size:10px;">總營收</small><span class="text-dark fw-bold fs-5">${{ adminStats.total }}</span></div></div>
+                            <div class="col-6 col-md-3"><button type="button" class="rev-open" :disabled="dashBusy || !!dashError" @click="openRev('months')"><small>總營收 · 看明細 ›</small><span>{{ntd(adminStats.total)}}</span></button></div>
                         </div>
                        <ul class="nav nav-pills nav-justified mb-3 bg-white p-1 rounded-pill shadow-sm border" id="adminTab" role="tablist" style="font-size: 12px;">
                             <li class="nav-item" role="presentation">
@@ -1018,11 +1079,13 @@
                           {{ scanInfo }} <div class="text-danger" v-if="dashError">{{ dashError }}</div>
                           <div v-if="dashBusy">正在讀取訂單…</div>
                         </div>
-                        <h6 class="fw-bold border-bottom pb-2 mb-2 d-flex justify-content-between align-items-center">
-                            <span><i class="fas fa-hourglass-half me-1"></i>待處理訂單 ({{ adminPendingOrders.length }})</span>
-                        </h6>
-                        <div v-if="!dashBusy && !dashError && adminPendingOrders.length === 0" class="text-center py-5 text-muted"><i class="fas fa-check-circle fa-3x mb-3 text-success"></i><br>目前沒有待處理訂單</div>
-                        <div v-show="!dashError && !dashBusy" v-for="order in adminPendingOrders" :key="order.orderId" class="admin-card">
+                        <div class="order-filter" aria-label="訂單顯示範圍">
+                            <button :aria-pressed="!showHandled" @click="showHandled=false">待處理訂單 ({{adminPendingOrders.length}})</button>
+                            <button :aria-pressed="showHandled" @click="showHandled=true">已處理 ({{handledOrders.length}})</button>
+                        </div>
+                        <div class="rev-hint" v-if="showHandled">這裡顯示手動隱藏的待處理訂單。還原後即可繼續操作。</div>
+                        <div v-if="!dashBusy && !dashError && !visibleOrders.length" class="text-center py-5 text-muted">{{showHandled?'沒有手動隱藏的訂單':'目前沒有待處理訂單'}}</div>
+                        <div v-show="!dashError && !dashBusy" v-for="order in visibleOrders" :key="order.orderId" class="admin-card">
                             <div class="admin-card-header flex-column align-items-start">
                                 <div class="d-flex justify-content-between w-100 mb-1">
                                     <span>{{ order.orderId }} <span class="badge bg-secondary ms-1" style="font-size:10px;">{{ order.buyerName }}</span></span>
@@ -1038,7 +1101,7 @@
                               <b :class="order.review ? 'text-danger' : 'text-primary'">{{ order.reason }}</b>
                               <div>{{ order.items.map(i=>i.name+' × '+i.quantity).join('、') }}</div>
                               <div class="text-danger">{{ order.detail }}</div>
-                              <div v-if="order.canRecover" class="mt-2 d-flex gap-2 flex-wrap">
+                              <div v-if="!order.hidden && order.canRecover" class="mt-2 d-flex gap-2 flex-wrap">
                                 <button class="btn btn-sm btn-outline-dark" :disabled="isAdminShipping" @click="recoverOriginal(order,false)">核對／補建備份</button>
                                 <button class="btn btn-sm btn-primary" :disabled="isAdminShipping" @click="recoverOriginal(order,true)">補傳原券 LINE</button>
                               </div>
@@ -1050,12 +1113,16 @@
                                         <span class="position-absolute bottom-0 end-0 badge bg-dark rounded-pill" style="font-size:7px; padding: 1px 3px;">x{{ item.quantity }}</span>
                                     </div>
                                 </div>
-                                <div v-if="!order.review" class="d-flex align-items-center">
+                                <div v-if="!order.hidden && !order.review" class="d-flex align-items-center">
                                     <button v-if="!order.isPaid" class="btn btn-outline-danger btn-sm rounded-pill fw-bold px-2 me-2" @click="confirmVoidUnpaidOrder(order)"><i class="fas fa-ban me-1"></i>未付清除</button>
                                     <button v-if="order.deliveryMethod && (order.deliveryMethod.includes('momo') || order.deliveryMethod.includes('轉贈'))" class="btn btn-momo btn-sm rounded-pill fw-bold px-3 me-2" @click="copyMomoInfo(order)"><i class="fas fa-copy me-1"></i>轉贈</button>
                                     <button v-if="!order.review" class="btn btn-dark btn-sm rounded-pill fw-bold px-3" @click="onAdminShipClick(order)">發貨 <i class="fas fa-paper-plane ms-1"></i></button>
                                 </div>
                             </div>
+                            <button class="handle-order" :disabled="!!savingHandled || isAdminShipping" @click="toggleHandled(order)">
+                              {{savingHandled===order.orderId?'儲存中…':order.hidden?'↶ 還原至待處理':'✓ 已處理，不再顯示'}}
+                            </button>
+                        </div>
                         </div>
                     </div>
                 </div>
@@ -1617,7 +1684,7 @@
             </div>
         </div>
 
-        <div class="modal fade" id="adminLoginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered mx-auto" style="max-width: 280px;"><div class="modal-content border-0 rounded-4 shadow-lg text-center overflow-hidden"><div class="modal-body p-4"><div class="mb-3 text-dark"><i class="fas fa-lock fa-2x"></i></div><h6 class="fw-bold mb-3">請輸入管理密碼</h6><div class="small text-muted mb-2">V4.0 · R2</div><input type="password" class="form-control text-center fs-4 fw-bold rounded-pill mb-3" v-model="adminPasswordInput" @keyup.enter="verifyAdminPassword" placeholder="管理密碼" autocomplete="current-password" autocapitalize="none" spellcheck="false"><div class="small text-danger mb-2" role="alert" v-if="loginError">{{ loginError }}</div><button :disabled="loginBusy" class="btn btn-dark w-100 rounded-pill fw-bold" @click="verifyAdminPassword">進入</button></div></div></div></div>
+        <div class="modal fade" id="adminLoginModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered mx-auto" style="max-width: 280px;"><div class="modal-content border-0 rounded-4 shadow-lg text-center overflow-hidden"><div class="modal-body p-4"><div class="mb-3 text-dark"><i class="fas fa-lock fa-2x"></i></div><h6 class="fw-bold mb-3">請輸入管理密碼</h6><div class="small text-muted mb-2">V4.0 · R3</div><input type="password" class="form-control text-center fs-4 fw-bold rounded-pill mb-3" v-model="adminPasswordInput" @keyup.enter="verifyAdminPassword" placeholder="管理密碼" autocomplete="current-password" autocapitalize="none" spellcheck="false"><div class="small text-danger mb-2" role="alert" v-if="loginError">{{ loginError }}</div><button :disabled="loginBusy" class="btn btn-dark w-100 rounded-pill fw-bold" @click="verifyAdminPassword">進入</button></div></div></div></div>
 <div class="modal fade" id="tgConfigModal" tabindex="-1" style="z-index: 2090;">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content border-0 rounded-4 shadow-lg">
@@ -1938,6 +2005,70 @@
                 // 管理員
                 const adminPasswordInput = ref(''), loginError = ref(''), loginBusy = ref(false);
                 const adminPendingOrders = ref([]);
+                const handledOrders=ref([]), showHandled=ref(false), savingHandled=ref('');
+                const visibleOrders=computed(()=>showHandled.value?handledOrders.value:adminPendingOrders.value);
+                const toggleHandled=async o=>{
+                  if(savingHandled.value || isAdminShipping.value) return;
+                  if(!o.hidden && !confirm('將 '+o.orderId+' 標為已處理？所有管理員的待處理清單都會隱藏這筆訂單。付款、發貨、庫存及自動對帳維持原狀。')) return;
+                  savingHandled.value=o.orderId;
+                  try {
+                    const d=await mallPost('adminSetHandled',{orderId:o.orderId,stamp:o.stamp,hidden:!o.hidden});
+                    if(d.status!=='OK') throw Error(d.message || '無法更新訂單');
+                    const from=o.hidden?handledOrders:adminPendingOrders, to=o.hidden?adminPendingOrders:handledOrders;
+                    from.value=from.value.filter(x=>x.orderId!==o.orderId);
+                    to.value=[{...o,hidden:!o.hidden},...to.value.filter(x=>x.orderId!==o.orderId)];
+                    showToast(o.hidden?'已還原至待處理':'已移至「已處理」');
+                  }catch(e){alert(e.message);await fetchAdminDashboard();}
+                  finally{savingHandled.value='';}
+                };
+                const revPage=ref(''), revToday=ref(''), revLedger=ref({});
+                const ntd=n=>'NT$'+Number(n||0).toLocaleString('zh-TW',{maximumFractionDigits:2});
+                const monthLabel=k=>k.slice(0,4)+'年'+Number(k.slice(5))+'月';
+                const padRev=n=>String(n).padStart(2,'0');
+                const openRev=key=>{
+                  revPage.value=key;
+                  const body=document.querySelector('#adminPanelModal .modal-body');
+                  if(body) body.scrollTop=0;
+                };
+                const withBars=list=>{
+                  const max=list.reduce((m,v)=>Math.max(m,Math.abs(v.amount)),0);
+                  return list.map(x=>({...x,width:(max?100*Math.abs(x.amount)/max:0)+'%'}));
+                };
+                const revMonths=computed(()=>{
+                  const sums=new Map();
+                  for(const [day,n] of Object.entries(revLedger.value)){
+                    const key=day.slice(0,7);
+                    sums.set(key,(sums.get(key)||0)+Number(n));
+                  }
+                  if(!sums.size) return [];
+                  const keys=[...sums.keys(),revToday.value.slice(0,7)].sort();
+                  const index=k=>Number(k.slice(0,4))*12+Number(k.slice(5))-1;
+                  const list=[];
+                  for(let i=index(keys[keys.length-1]);i>=index(keys[0]);i--){
+                    const key=Math.floor(i/12)+'/'+padRev(i%12+1);
+                    if(sums.has(key)||index(keys[keys.length-1])-index(keys[0])<=1200) list.push({key,amount:sums.get(key)||0});
+                  }
+                  return withBars(list);
+                });
+                const adjacentRev=offset=>{
+                  const idx=revMonths.value.findIndex(m=>m.key===revPage.value);
+                  return idx<0?'':revMonths.value[idx+offset]?.key || '';
+                };
+                const revPrev=computed(()=>adjacentRev(1)), revNext=computed(()=>adjacentRev(-1));
+                const revDays=computed(()=>{
+                  if(!revPage.value || revPage.value==='months') return [];
+                  const [y,m]=revPage.value.split('/').map(Number);
+                  const days=new Date(Date.UTC(y,m,0)).getUTCDate(), list=[];
+                  for(let d=1;d<=days;d++){
+                    const key=revPage.value+'/'+padRev(d);
+                    if(key>revToday.value && !(key in revLedger.value)) continue;
+                    const w=new Date(Date.UTC(y,m-1,d)).getUTCDay();
+                    list.push({key,label:padRev(m)+'/'+padRev(d)+' 週'+'日一二三四五六'[w],cls:w===0?'sun':w===6?'sat':'',amount:Number(revLedger.value[key]||0)});
+                  }
+                  return withBars(list);
+                });
+                const revMonthAmount=computed(()=>revDays.value.reduce((a,d)=>a+d.amount,0));
+                const revWeekend=computed(()=>revDays.value.reduce((a,d)=>a+(d.cls?d.amount:0),0));
                 let mallSession = '';
                 const dashError = ref(''), scanInfo = ref(''), dashBusy = ref(false);
                 const mallPost = async (action, fields={})=>{
@@ -2144,7 +2275,8 @@
                 //const openCart = () => openModalSafe('cartModal');
                 const isAdmin = computed(() => userProfile.value && userProfile.value.userId && ADMIN_IDS.includes(userProfile.value.userId));
                 
-                const openAdminLogin = () => { 
+                const openAdminLogin = () => {
+                    showHandled.value=false; revPage.value=''; 
                     hideModalSafe('guideModal'); 
                     if (mallSession) { 
                         fetchAdminDashboard(); 
@@ -3246,7 +3378,7 @@ const tgConfig = ref({
                     loginBusy.value=true;
                     try {
                       const j=await mallPost('adminLogin',{password:adminPasswordInput.value});
-                      if(j.loginBuild!=='V4.0-R2'){loginError.value='前後端版本不一致，請確認已部署 R2 並核對 API_URL';return;}
+                      if(j.loginBuild!=='V4.0-R3'){loginError.value='前後端版本不一致，請確認已部署 R3 並核對 API_URL';return;}
                       if(!j.session){loginError.value=j.message || '無法建立登入工作階段';return;}
                       mallSession=j.session;
                       hideModalSafe('adminLoginModal'); openModalSafe('adminPanelModal'); fetchAdminDashboard();
@@ -3255,11 +3387,11 @@ const tgConfig = ref({
                 };
                 const fetchAdminDashboard = async () => {
                     if(!mallSession || dashBusy.value) return;
-                    dashBusy.value=true; dashError.value=''; scanInfo.value=''; adminPendingOrders.value=[];
+                    dashBusy.value=true; dashError.value=''; scanInfo.value=''; adminPendingOrders.value=[]; handledOrders.value=[];
                     try {
                       const d=await mallPost('getAdminDashboardData');
-                      if(d.version!=='V4.0'||!Array.isArray(d.orders)) throw Error(d.error||d.message||'請確認後端已部署 V4.0');
-                      adminPendingOrders.value=d.orders; adminStats.value=d.stats; adminBestSellers.value=d.bestSellers;
+                      if(!d.revenueDays||!Array.isArray(d.handledOrders)||!Array.isArray(d.orders)) throw Error(d.error||d.message||'請確認後端已部署 V4.0 R3');
+                      revLedger.value=d.revenueDays; revToday.value=d.todayStr; handledOrders.value=d.handledOrders; adminPendingOrders.value=d.orders; adminStats.value=d.stats; adminBestSellers.value=d.bestSellers;
                       const labels={COMPLETE:'完成',ERROR:'錯誤',QUOTA_PAUSED:'配額暫停',BUSY:'忙碌',COOLDOWN:'冷卻中'};
                       scanInfo.value='後端 '+d.version+(d.interval===10 && d.reportScan?' ｜ 每 10 分鐘＋付款回報加查':' ｜ 請更新回報加查版後端')+' ｜ 最近查帳 '+(labels[d.checkStatus]||d.checkStatus)+' ｜ 上次成功掃信 '+(d.scan?new Date(d.scan).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'尚無紀錄');
                     } catch(e){dashError.value='讀取失敗，'+e.message;} finally {dashBusy.value=false;}
@@ -3756,6 +3888,8 @@ const tgConfig = ref({
                     isAdmin, openAdminLogin, verifyAdminPassword, adminPasswordInput, loginError, loginBusy, 
                     faqList, announcement, adminPendingOrders, fetchAdminDashboard, confirmVoidUnpaidOrder, 
                     dashBusy, dashError, scanInfo, recoverOriginal,
+                    handledOrders, showHandled, savingHandled, visibleOrders, toggleHandled,
+                    revPage,revToday,revDays,revMonths,revPrev,revNext,revMonthAmount,revWeekend,ntd,monthLabel,openRev,
                     onAdminShipClick, adminShipTarget, executeAdminShip, isAdminShipping, 
                     adminStats, adminLowStockItems,
                     triggerStockSync, isAdminSyncing, triggerTimeoutCheck, openExpiredOrderReview, isAdminCleaning,
