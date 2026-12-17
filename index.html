@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>麥麥電子票券商城</title>
+    <title>麥麥電子票券商城 V4.0</title>
     <meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://static.line-scdn.net; style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://cdnjs.cloudflare.com https://fonts.gstatic.com; connect-src 'self' https:;">
     
 
@@ -239,7 +239,7 @@
 <body>
 
    <div id="static-loader">
-        <div class="fw-bold text-danger" style="font-size: 24px; letter-spacing: 1px;">MCD Mall v3.9</div>
+        <div class="fw-bold text-danger" style="font-size: 24px; letter-spacing: 1px;">MCD Mall V4.0</div>
         
         <div class="w-100 px-4 mt-3 mb-2" style="max-width: 280px;">
             <div class="progress" style="height: 12px; border-radius: 10px; background-color: #ffebeb; box-shadow: inset 0 1px 2px rgba(0,0,0,0.1);">
@@ -272,7 +272,7 @@
                 <div class="d-flex align-items-center gap-2" @click="reloadApp" style="cursor: pointer;">
                     <div class="logo-m">M</div>
                     <div>
-                        <div class="fw-bold text-dark" style="font-size: 15px; line-height: 1.2;">麥麥商城 <span class="ver-tag">v3.7</span></div>
+                        <div class="fw-bold text-dark" style="font-size: 15px; line-height: 1.2;">麥麥商城 <span class="ver-tag">V4.0</span></div>
                         <div class="text-muted" style="font-size: 11px; font-weight: 600;">{{ userProfile.displayName || guestName || '親愛的客人' }} 👋</div>
                     </div>
                 </div>
@@ -943,7 +943,7 @@
             <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
                 <div class="modal-content border-0 rounded-4 shadow-lg">
                     <div class="modal-header border-0 bg-dark text-white">
-                        <h5 class="fw-bold fs-6"><i class="fas fa-tasks me-2"></i>管理員後台</h5>
+                        <h5 class="fw-bold fs-6"><i class="fas fa-tasks me-2"></i>管理員後台 V4.0</h5>
                         <div class="d-flex gap-2">
                             <button class="btn btn-sm btn-outline-light rounded-pill" @click="fetchAdminDashboard"><i class="fas fa-sync-alt"></i></button>
                             <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
@@ -1014,11 +1014,15 @@
                             </div>
                         </div>
 
+                        <div class="bg-white border rounded p-2 mb-2 small text-break">
+                          {{ scanInfo }} <div class="text-danger" v-if="dashError">{{ dashError }}</div>
+                          <div v-if="dashBusy">正在讀取訂單…</div>
+                        </div>
                         <h6 class="fw-bold border-bottom pb-2 mb-2 d-flex justify-content-between align-items-center">
                             <span><i class="fas fa-hourglass-half me-1"></i>待處理訂單 ({{ adminPendingOrders.length }})</span>
                         </h6>
-                        <div v-if="adminPendingOrders.length === 0" class="text-center py-5 text-muted"><i class="fas fa-check-circle fa-3x mb-3 text-success"></i><br>目前沒有待處理訂單</div>
-                        <div v-for="order in adminPendingOrders" :key="order.orderId" class="admin-card">
+                        <div v-if="!dashBusy && !dashError && adminPendingOrders.length === 0" class="text-center py-5 text-muted"><i class="fas fa-check-circle fa-3x mb-3 text-success"></i><br>目前沒有待處理訂單</div>
+                        <div v-show="!dashError && !dashBusy" v-for="order in adminPendingOrders" :key="order.orderId" class="admin-card">
                             <div class="admin-card-header flex-column align-items-start">
                                 <div class="d-flex justify-content-between w-100 mb-1">
                                     <span>{{ order.orderId }} <span class="badge bg-secondary ms-1" style="font-size:10px;">{{ order.buyerName }}</span></span>
@@ -1026,9 +1030,18 @@
                                 </div>
                                 <div class="d-flex gap-1 w-100 overflow-auto no-scrollbar">
                                     <span class="badge bg-info text-dark border" style="font-size:10px;"><i class="fas fa-truck me-1"></i>{{ order.deliveryMethod }}</span>
-                                    <span class="badge bg-warning text-dark border" style="font-size:10px;"><i class="fas fa-money-bill-wave me-1"></i>{{ order.paymentNote || '待付款' }}</span>
+                                    <span class="badge bg-warning text-dark border" style="font-size:10px;"><i class="fas fa-money-bill-wave me-1"></i>{{ order.paymentNote || (order.isPaid ? '已付款' : '待付款') }}</span>
                                     <span v-if="order.timestamp" class="badge bg-light text-secondary border" style="font-size:10px;">{{ order.timestamp }} · {{ Math.floor((order.ageMinutes || 0) / 60) }}小時</span>
                                 </div>
+                            </div>
+                            <div class="px-3 pt-2 small text-break">
+                              <b :class="order.review ? 'text-danger' : 'text-primary'">{{ order.reason }}</b>
+                              <div>{{ order.items.map(i=>i.name+' × '+i.quantity).join('、') }}</div>
+                              <div class="text-danger">{{ order.detail }}</div>
+                              <div v-if="order.canRecover" class="mt-2 d-flex gap-2 flex-wrap">
+                                <button class="btn btn-sm btn-outline-dark" :disabled="isAdminShipping" @click="recoverOriginal(order,false)">核對／補建備份</button>
+                                <button class="btn btn-sm btn-primary" :disabled="isAdminShipping" @click="recoverOriginal(order,true)">補傳原券 LINE</button>
+                              </div>
                             </div>
                             <div class="admin-card-body d-flex justify-content-between align-items-center">
                                 <div class="d-flex gap-2 overflow-auto" style="max-width: 60%;">
@@ -1037,10 +1050,10 @@
                                         <span class="position-absolute bottom-0 end-0 badge bg-dark rounded-pill" style="font-size:7px; padding: 1px 3px;">x{{ item.quantity }}</span>
                                     </div>
                                 </div>
-                                <div class="d-flex align-items-center">
+                                <div v-if="!order.review" class="d-flex align-items-center">
                                     <button v-if="!order.isPaid" class="btn btn-outline-danger btn-sm rounded-pill fw-bold px-2 me-2" @click="confirmVoidUnpaidOrder(order)"><i class="fas fa-ban me-1"></i>未付清除</button>
                                     <button v-if="order.deliveryMethod && (order.deliveryMethod.includes('momo') || order.deliveryMethod.includes('轉贈'))" class="btn btn-momo btn-sm rounded-pill fw-bold px-3 me-2" @click="copyMomoInfo(order)"><i class="fas fa-copy me-1"></i>轉贈</button>
-                                    <button class="btn btn-dark btn-sm rounded-pill fw-bold px-3" @click="onAdminShipClick(order)">發貨 <i class="fas fa-paper-plane ms-1"></i></button>
+                                    <button v-if="!order.review" class="btn btn-dark btn-sm rounded-pill fw-bold px-3" @click="onAdminShipClick(order)">發貨 <i class="fas fa-paper-plane ms-1"></i></button>
                                 </div>
                             </div>
                         </div>
@@ -1851,7 +1864,7 @@
                 const originalCouponCode = ref('');
                 const products = ref([]);
                 const cart = ref({});
-                const settings = ref({ version: 'v3.9', liffId: '2008834603-kWyNnXPm' });
+                const settings = ref({ version: 'V4.0', liffId: '2008834603-kWyNnXPm' });
                 const faqList = ref([]);
                 const announcement = ref("🔥 正在載入最新公告...");
                 const currentCat = ref('ALL');
@@ -1925,6 +1938,15 @@
                 // 管理員
                 const adminPasswordInput = ref('');
                 const adminPendingOrders = ref([]);
+                let mallSession = '';
+                const dashError = ref(''), scanInfo = ref(''), dashBusy = ref(false);
+                const mallPost = async (action, fields={})=>{
+                    const r=await fetch(API_URL,{method:'POST',body:JSON.stringify({action,session:mallSession,...fields})});
+                    if(!r.ok) throw Error('HTTP '+r.status);
+                    const d=await r.json();
+                    if(d.status==='AUTH'){mallSession='';throw Error('登入已到期，請關閉後台後重新登入');}
+                    return d;
+                };
                 const adminStats = ref({ today: 0, week: 0, month: 0, total: 0 });
                 const adminLowStockItems = ref([]);
                 const adminExpiringItems = ref([]);
@@ -2124,7 +2146,7 @@
                 
                 const openAdminLogin = () => { 
                     hideModalSafe('guideModal'); 
-                    if (safeGetStorage('mm_admin_auth', '') === 'true') { 
+                    if (mallSession) { 
                         fetchAdminDashboard(); 
                         // ❌ (已經刪除原本把 10 遍文字塞給管理員的錯誤代碼) ❌
                         openModalSafe('adminPanelModal'); 
@@ -2436,7 +2458,7 @@
                     }
                 });
                 
-                // E. API 與初始化（v3.7：快取先顯示、商品與設定平行讀取，LIFF 不阻塞首頁）
+                // E. API 與初始化（V4.0：快取先顯示、商品與設定平行讀取，LIFF 不阻塞首頁）
                 const fetchWithRetry = async (url, retries = 2, timeoutMs = 6500) => {
                     let lastError = new Error('網路連線失敗');
                     for (let attempt = 0; attempt < retries; attempt++) {
@@ -2530,7 +2552,7 @@
                 const applyInitData = (initData) => {
                     if (!initData || !Array.isArray(initData.products)) throw new Error('商品資料格式不正確');
                     products.value = initData.products;
-                    safeSetStorage('mm_products_cache_v32', JSON.stringify(initData.products));
+                    safeSetStorage('mm_products_cache_v40', JSON.stringify(initData.products));
                     if (initData.vendors) vendorInfoMap.value = initData.vendors;
                     hasActiveCoupons.value = String(initData.hasCoupons) === 'true';
                     enableCoupons.value = hasActiveCoupons.value;
@@ -2589,7 +2611,7 @@
 
                     // 快取先行：回訪時先顯示商品，不讓 Apps Script 冷啟動或網路延遲卡住首頁
                     try {
-                        const cachedProducts = JSON.parse(safeGetStorage('mm_products_cache_v32', 'null'));
+                        const cachedProducts = JSON.parse(safeGetStorage('mm_products_cache_v40', 'null'));
                         if (Array.isArray(cachedProducts) && cachedProducts.length) {
                             products.value = cachedProducts.filter(product => !isClientProductExpired(product.expiryDate));
                             restoreCartFromProducts();
@@ -2602,17 +2624,17 @@
                     const currentUserId = userProfile.value?.userId || safeGetStorage('mm_user_id') || guestUuid.value;
                     const settingsPromise = fetchWithRetry(`${API_URL}?action=getSettings`, 2, 6500)
                         .then(data => {
-                            settings.value = { ...settings.value, ...data, version: 'v3.9' };
+                            settings.value = { ...settings.value, ...data, version: 'V4.0' };
                             adminAutoDeliveryEnabled.value = String(data.adminAutoDeliveryEnabled).toLowerCase() === 'true';
-                            safeSetStorage('mm_settings_cache_v32', JSON.stringify(settings.value));
+                            safeSetStorage('mm_settings_cache_v40', JSON.stringify(settings.value));
                             return settings.value;
                         })
                         .catch(error => {
                             console.warn('系統設定暫時無法讀取，使用本機設定繼續啟動', error);
                             try {
-                                const cachedSettings = JSON.parse(safeGetStorage('mm_settings_cache_v32', 'null'));
+                                const cachedSettings = JSON.parse(safeGetStorage('mm_settings_cache_v40', 'null'));
                                 if (cachedSettings) {
-                                    settings.value = { ...settings.value, ...cachedSettings, version: 'v3.9' };
+                                    settings.value = { ...settings.value, ...cachedSettings, version: 'V4.0' };
                                     adminAutoDeliveryEnabled.value = String(cachedSettings.adminAutoDeliveryEnabled).toLowerCase() === 'true';
                                 }
                             } catch (e) {}
@@ -3220,8 +3242,34 @@ const tgConfig = ref({
                 const resendHistory = (h) => { if(!h)return;let m=`🛒 補傳 #${h.id}\n總額：$${h.totalAmount}`; if(liff.isInClient()) liff.sendMessages([{type:'text',text:m}]).then(()=>liff.closeWindow()); else window.open(`https://line.me/R/msg/text/?${encodeURIComponent(m)}`,'_blank'); };
 
                 // 管理員功能
-                const verifyAdminPassword = async () => { if(!adminPasswordInput.value)return showToast('請輸入'); try{ const r=await fetch(`${API_URL}?action=verifyAdmin&p=${encodeURIComponent(adminPasswordInput.value)}`); const j=await r.json(); if(j.status==='OK'){ safeSetStorage('mm_admin_auth','true'); hideModalSafe('adminLoginModal'); fetchAdminDashboard(); openModalSafe('adminPanelModal'); showToast('成功'); adminPasswordInput.value=''; } else { showToast('錯誤'); } } catch(e){ showToast('失敗'); } };
-                const fetchAdminDashboard = async () => { try{ const r=await fetch(`${API_URL}?action=getAdminDashboardData`); const d=await r.json(); if(d.orders) adminPendingOrders.value=d.orders; if(d.stats) adminStats.value=d.stats; if(d.bestSellers) adminBestSellers.value=d.bestSellers; } catch(e){} };
+                const verifyAdminPassword = async () => {
+                    try {
+                      const j=await mallPost('adminLogin',{password:adminPasswordInput.value});
+                      if(!j.session) return showToast(j.auth?'後端尚未更新至 V4.0':j.message || '登入失敗');
+                      mallSession=j.session;
+                      hideModalSafe('adminLoginModal'); openModalSafe('adminPanelModal'); fetchAdminDashboard();
+                    } catch(e){showToast('登入失敗，請檢查連線');} finally {adminPasswordInput.value='';}
+                };
+                const fetchAdminDashboard = async () => {
+                    if(!mallSession || dashBusy.value) return;
+                    dashBusy.value=true; dashError.value=''; scanInfo.value=''; adminPendingOrders.value=[];
+                    try {
+                      const d=await mallPost('getAdminDashboardData');
+                      if(d.version!=='V4.0'||!Array.isArray(d.orders)) throw Error(d.error||d.message||'請確認後端已部署 V4.0');
+                      adminPendingOrders.value=d.orders; adminStats.value=d.stats; adminBestSellers.value=d.bestSellers;
+                      const labels={COMPLETE:'完成',ERROR:'錯誤',QUOTA_PAUSED:'配額暫停',BUSY:'忙碌',COOLDOWN:'冷卻中'};
+                      scanInfo.value='後端 '+d.version+' ｜ 最近查帳 '+(labels[d.checkStatus]||d.checkStatus)+' ｜ 上次成功掃信 '+(d.scan?new Date(d.scan).toLocaleString('zh-TW',{timeZone:'Asia/Taipei'}):'尚無紀錄');
+                    } catch(e){dashError.value='讀取失敗，'+e.message;} finally {dashBusy.value=false;}
+                };
+                const recoverOriginal = async (o,push)=>{
+                    if(isAdminShipping.value || !confirm(o.orderId+' '+o.buyerName+'：'+(push?'確認已核對收件人與原券，補傳 LINE 文字連結？可能重複通知。':'只核對並補建空白備份，不傳訊息？'))) return;
+                    isAdminShipping.value=true;
+                    try{
+                      const d=await mallPost('adminRecover',{orderId:o.orderId,push});
+                      alert(d.notice || d.error || d.message || '請核對 Z 欄結果');
+                    }catch(e){alert(e.message+'，請先查 Z 欄再決定是否重試');}
+                    finally{isAdminShipping.value=false;await fetchAdminDashboard();}
+                };
 
                 const confirmVoidUnpaidOrder = async (order) => {
                     if (!order || !order.orderId || order.isPaid) return;
@@ -3284,11 +3332,11 @@ const tgConfig = ref({
                         if (result.status === 'OK') {
                             adminAutoDeliveryEnabled.value = result.enabled === true || String(result.enabled).toLowerCase() === 'true';
                             settings.value.adminAutoDeliveryEnabled = adminAutoDeliveryEnabled.value;
-                            safeSetStorage('mm_settings_cache_v32', JSON.stringify(settings.value));
+                            safeSetStorage('mm_settings_cache_v40', JSON.stringify(settings.value));
                             showToast(adminAutoDeliveryEnabled.value ? '已開啟指定管理員自動發券' : '已關閉指定管理員自動發券');
                         } else {
                             adminAutoDeliveryEnabled.value = !requestedValue;
-                            showAlert(result.message || '設定儲存失敗，請確認後端已部署 v3.7 修正版。');
+                            showAlert(result.message || '設定儲存失敗，請確認後端已部署 V4.0 修正版。');
                         }
                     } catch (e) {
                         adminAutoDeliveryEnabled.value = !requestedValue;
@@ -3360,7 +3408,7 @@ const tgConfig = ref({
                 const triggerPaymentCheck = async () => {
                     isAdminChecking.value = true;
                     try {
-                        const response = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'adminCheckPayments' }) });
+                        const response = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'adminCheckPayments',session:mallSession }) });
                         if (!response.ok) throw new Error('HTTP ' + response.status);
                         const result = await response.json();
                         if (result.status === 'OK') {
@@ -3409,7 +3457,7 @@ const tgConfig = ref({
                     }
                 };
 
-                const onAdminShipClick = (o) => { adminShipTarget.value=o; hideModalSafe('adminPanelModal'); openModalSafe('adminShipConfirmModal'); };
+                const onAdminShipClick = (o) => { if(o.review || (!o.isPaid && !confirm('尚未標記付款。請確認銀行確實入帳，發貨將同時標記付款。'))) return; adminShipTarget.value=o; hideModalSafe('adminPanelModal'); openModalSafe('adminShipConfirmModal'); };
                 
                 const executeAdminShip = async (push) => { 
                     if (!adminShipTarget.value) return;
@@ -3417,7 +3465,7 @@ const tgConfig = ref({
                     
                     try { 
                         const payload = {
-                            action: 'adminShipOrder', 
+                            action: 'adminShipOrder', session:mallSession, 
                             orderId: adminShipTarget.value.orderId, 
                             userId: adminShipTarget.value.userId,
                             orderDetail: {
@@ -3436,7 +3484,7 @@ const tgConfig = ref({
                         const json = await res.json(); 
 
                         if (json.status === 'OK' || json.status === 'Success') {
-                            showToast('✅ 發貨指令已執行'); 
+                            alert(json.notice || '請核對 Z 欄推播結果');
                             hideModalSafe('adminShipConfirmModal'); 
                             
                             if (json.backupText) {
@@ -3457,6 +3505,7 @@ const tgConfig = ref({
                             setTimeout(fetchAdminDashboard, 1000);
 
                         } else {
+                            fetchAdminDashboard();
                             showToast('❌ 發貨失敗：' + (json.message || '未知錯誤'));
                         }
                     } catch(e) { 
@@ -3487,10 +3536,10 @@ const tgConfig = ref({
                 const saveProduct = async () => { isSavingProduct.value=true; try{ await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'adminSaveProduct',...editingProduct.value})}); showToast('已存'); hideModalSafe('adminProductEditModal'); setTimeout(openAdminProductManager,1000); setTimeout(initApp,2000); } catch(e){} finally{ isSavingProduct.value=false; } };
                 
                 const saveMarqueeSettings = async () => { isSavingMarquee.value = true; try { const res = await fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'saveMarqueeSettings', enabled: marqueeConfig.value.enabled, text: marqueeConfig.value.text }) }); const j = await res.json(); if (j.status === 'OK') { showToast('公告已更新'); fetchFAQ(); } else { showToast('更新失敗'); } } catch (e) { showToast('連線錯誤'); } finally { isSavingMarquee.value = false; } };
-                const openAdminOrderManager = async () => { openModalSafe('adminOrderManagerModal'); adminAllOrders.value=[]; try{ const r=await fetch(`${API_URL}?action=adminGetAllOrders`); const d=await r.json(); if(d.orders) adminAllOrders.value=d.orders; } catch(e){} };
+                const openAdminOrderManager = async () => { openModalSafe('adminOrderManagerModal'); adminAllOrders.value=[]; try{const d=await mallPost('adminGetAllOrders');if(d.orders) adminAllOrders.value=d.orders;else throw Error(d.error||d.message||'無法讀取');}catch(e){showToast(e.message);} };
                 const openAdminOrderEdit = (o) => { editingOrder.value={...o}; openModalSafe('adminOrderEditModal'); };
-                const saveAdminOrder = async () => { isSavingOrder.value=true; try{ await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'adminUpdateOrder', orderId:editingOrder.value.orderId, productName:editingOrder.value.productName, paymentNote:editingOrder.value.paymentNote, isPaid:editingOrder.value.isPaid, cartTotal:editingOrder.value.totalAmount, couponCode:appliedCoupon.value?appliedCoupon.value.code:'', isShipped:editingOrder.value.isShipped})}); showToast('已更'); hideModalSafe('adminOrderEditModal'); setTimeout(openAdminOrderManager,1000); } catch(e){} finally{ isSavingOrder.value=false; } };
-                const deleteAdminOrder = async () => { if(!confirm('確認刪除?'))return; isSavingOrder.value=true; try{ await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'adminDeleteOrder', orderId:editingOrder.value.orderId, productName:editingOrder.value.productName})}); showToast('已刪'); hideModalSafe('adminOrderEditModal'); setTimeout(openAdminOrderManager,1000); } catch(e){} finally{ isSavingOrder.value=false; } };
+                const saveAdminOrder = async () => { isSavingOrder.value=true; try{ const d=await mallPost('adminUpdateOrder',{orderId:editingOrder.value.orderId, productName:editingOrder.value.productName, paymentNote:editingOrder.value.paymentNote, isPaid:editingOrder.value.isPaid, cartTotal:editingOrder.value.totalAmount, couponCode:appliedCoupon.value?appliedCoupon.value.code:'', isShipped:editingOrder.value.isShipped}); if(d.status!=="OK") throw Error(d.message || d.status); showToast('已更'); hideModalSafe('adminOrderEditModal'); setTimeout(openAdminOrderManager,1000); } catch(e){showToast(e.message)} finally{ isSavingOrder.value=false; } };
+                const deleteAdminOrder = async () => { if(!confirm('確認刪除?'))return; isSavingOrder.value=true; try{ const d=await mallPost('adminDeleteOrder',{orderId:editingOrder.value.orderId, productName:editingOrder.value.productName}); if(d.status!=="OK") throw Error(d.message || d.status); showToast('已刪'); hideModalSafe('adminOrderEditModal'); setTimeout(openAdminOrderManager,1000); } catch(e){showToast(e.message)} finally{ isSavingOrder.value=false; } };
                 const copyMomoInfo = (o) => { const t=`${o.momoName||""} ${String(o.momoPhone||"").replace(/'/g,'')}`; navigator.clipboard.writeText(t).then(()=>showToast('已複製')).catch(()=>fallbackCopyTextToClipboard(t)); };
                 const copyOrderBackup = () => { const t=editingOrder.value.backupContent||''; navigator.clipboard.writeText(t).then(()=>showToast('已複製')).catch(()=>fallbackCopyTextToClipboard(t)); };
                 const fallbackCopyTextToClipboard = (text) => { const ta=document.createElement("textarea"); ta.value=text; document.body.appendChild(ta); ta.select(); try{ document.execCommand('copy'); showToast('備份已複製'); } catch(e){} document.body.removeChild(ta); };
@@ -3703,6 +3752,7 @@ const tgConfig = ref({
                     executeBatchRedeem, confirmBatchRedeemAction, selectAllTickets,
                     isAdmin, openAdminLogin, verifyAdminPassword, adminPasswordInput, 
                     faqList, announcement, adminPendingOrders, fetchAdminDashboard, confirmVoidUnpaidOrder, 
+                    dashBusy, dashError, scanInfo, recoverOriginal,
                     onAdminShipClick, adminShipTarget, executeAdminShip, isAdminShipping, 
                     adminStats, adminLowStockItems,
                     triggerStockSync, isAdminSyncing, triggerTimeoutCheck, openExpiredOrderReview, isAdminCleaning,
